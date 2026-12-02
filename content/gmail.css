@@ -1,0 +1,37 @@
+/* In-Page Gmail Integration for PDF Translator */
+
+.pdf-translate-gmail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  color: #1d4ed8;
+  font-family: 'Google Sans', Roboto, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 16px;
+  cursor: pointer;
+  margin-left: 6px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+  transition: all 0.2s ease;
+  user-select: none;
+  vertical-align: middle;
+  z-index: 10;
+}
+
+.pdf-translate-gmail-btn:hover {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+  transform: translateY(-1px);
+}
+
+.pdf-translate-gmail-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}

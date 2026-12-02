@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PDF Translator",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Translates PDFs in real-time preserving original layout, fonts, and graphics with zero downloads required.",
   "author": "Keshav",
   "icons": {
@@ -36,7 +36,7 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "pdf-translator-extension@keshav.dev",
-      "strict_min_version": "142.0",
+      "strict_min_version": "109.0",
       "data_collection_permissions": {
         "required": [
           "none"
@@ -44,6 +44,20 @@
       }
     }
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://mail.google.com/*"
+      ],
+      "js": [
+        "content/gmail.js"
+      ],
+      "css": [
+        "content/gmail.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
   "web_accessible_resources": [
     {
       "resources": [
@@ -51,6 +65,7 @@
         "lib/*",
         "services/*",
         "icons/*",
+        "content/*",
         "sample_french_article.pdf"
       ],
       "matches": [

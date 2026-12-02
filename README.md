@@ -162,6 +162,11 @@ This runs [`package.py`](file:///c:/Users/Keshav/Documents/Translation%20extensi
 ### Method 3: Right-Click Context Menu
 - Right-click any PDF link or open PDF page &rarr; Select **"🌐 Translate linked PDF with PDF Translator"**.
 
+### Method 4: Translate Gmail Attachments
+- **Direct in Gmail**: Click the **"🌐 Translate PDF"** button injected right onto the attachment card inside your email thread.
+- **Open in New Tab**: If you open a PDF attachment in a new tab (or click "Pop-out"), the extension automatically detects the attachment and opens it inside PDF Translator with session cookies intact.
+- **Toolbar Popup**: If you are viewing a Gmail attachment or Google Drive tab, clicking the extension icon recognizes the attachment filename and lets you translate with 1 click.
+
 ---
 
 ## ⚙️ Configuration & Settings

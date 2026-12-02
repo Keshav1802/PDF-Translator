@@ -59,6 +59,25 @@ class TranslationService {
   }
 
   /**
+   * Collapses tracked/letter-spaced words (Sperrsatz) common in German textbook headings & titles
+   * E.g. "M O M E N T E" -> "MOMENTE", "L E R N Z I E L E" -> "LERNZIELE", "W Ö R T E R :" -> "WÖRTER:"
+   */
+  collapseTracking(text) {
+    if (!text || typeof text !== 'string') return text;
+    // Split on multiple spaces or punctuation delimiters to preserve multi-word structures
+    const tokens = text.split(/(\s{2,}|[-–—/|:,])/);
+    const result = tokens.map(tok => {
+      // Check for 3 or more single characters separated by spaces
+      const singleLetterMatches = tok.match(/\b[a-zA-ZäöüÄÖÜß]\b/g);
+      if (singleLetterMatches && singleLetterMatches.length >= 3) {
+        return tok.replace(/(?<=\b[a-zA-ZäöüÄÖÜß])\s(?=[a-zA-ZäöüÄÖÜß]\b)/g, '').trim();
+      }
+      return tok;
+    });
+    return result.join('').replace(/\s+([:;!?])/g, '$1');
+  }
+
+  /**
    * Mask emails, URLs, and split-link fragments with inert tokens before translation.
    * Judges any valid email domain dynamically (not only rptu.de).
    */
@@ -162,14 +181,17 @@ class TranslationService {
         continue;
       }
 
-      const cacheKey = `${effectiveSourceLang}:${effectiveTargetLang}:${trimmed}`;
+      // Collapse tracked/letter-spaced titles (e.g. "L E R N Z I E L E" -> "LERNZIELE")
+      const normalizedTrimmed = this.collapseTracking(trimmed);
+
+      const cacheKey = `${effectiveSourceLang}:${effectiveTargetLang}:${normalizedTrimmed}`;
       if (this.cache.has(cacheKey)) {
         results[i] = this.cache.get(cacheKey);
       } else {
         const placeholders = [];
         const isSplitStart = splitStarts.has(i);
         const splitFrag = splitStarts.get(i) || '';
-        const maskedText = this.maskEntities(trimmed, placeholders, isSplitStart, splitFrag);
+        const maskedText = this.maskEntities(normalizedTrimmed, placeholders, isSplitStart, splitFrag);
 
         toTranslateIndices.push(i);
         toTranslateTexts.push(maskedText);
@@ -183,8 +205,9 @@ class TranslationService {
 
     let detectedLang = effectiveSourceLang;
 
-    // Use Gemini if configured and chosen
-    if (settings.provider === 'gemini' && settings.geminiApiKey) {
+    // Use Gemini if configured and chosen, or if user provided an API key
+    const useGemini = (settings.provider === 'gemini' || settings.geminiApiKey) && settings.geminiApiKey;
+    if (useGemini) {
       try {
         const geminiRes = await this.translateWithGemini(
           toTranslateTexts,
@@ -276,50 +299,120 @@ class TranslationService {
   }
 
   /**
-   * Gemini 1.5 Flash translation
+   * Send message to background script to fetch Gemini translation without CORS/CSP restrictions
+   */
+  callBackgroundGemini(texts, targetLang, sourceLang, apiKey, modelName) {
+    return new Promise((resolve, reject) => {
+      const api = typeof chrome !== 'undefined' ? chrome : browser;
+      if (api && api.runtime && api.runtime.sendMessage) {
+        api.runtime.sendMessage(
+          {
+            action: 'TRANSLATE_GEMINI',
+            texts,
+            targetLang,
+            sourceLang,
+            apiKey,
+            modelName
+          },
+          (response) => {
+            if (api.runtime.lastError) {
+              return reject(new Error(api.runtime.lastError.message));
+            }
+            if (response && response.success) {
+              resolve(response.data);
+            } else {
+              reject(new Error(response?.error || 'Gemini background translation failed'));
+            }
+          }
+        );
+      } else {
+        reject(new Error('Extension runtime not available'));
+      }
+    });
+  }
+
+  /**
+   * Gemini 1.5 Flash translation with background routing and direct fetch fallback
    */
   async translateWithGemini(texts, targetLang, sourceLang, apiKey, modelName = 'gemini-1.5-flash') {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-    
-    const prompt = `You are a high-precision professional document translation engine.
+    // 1. First attempt via background service worker to guarantee zero CORS/CSP errors
+    try {
+      const bgResult = await this.callBackgroundGemini(texts, targetLang, sourceLang, apiKey, modelName);
+      if (bgResult && bgResult.translations) {
+        return bgResult;
+      }
+    } catch (bgErr) {
+      console.warn('Background Gemini call failed or unavailable, trying direct fetch:', bgErr.message);
+    }
+
+    // 2. Direct fetch fallback with chunking & markdown code fence stripping
+    const CHUNK_SIZE = 25;
+    const allTranslations = new Array(texts.length);
+
+    for (let c = 0; c < texts.length; c += CHUNK_SIZE) {
+      const chunkTexts = texts.slice(c, c + CHUNK_SIZE);
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      
+      const prompt = `You are a high-precision professional document translation engine.
 Translate the following JSON array of strings into '${targetLang}' (source language is '${sourceLang}').
 Guidelines:
 1. Maintain exact semantic meaning, technical terms, and document tone.
 2. Maintain numbers, formulas, punctuation, and formatting dots intact.
-3. Return ONLY a valid JSON array of translated strings with exactly ${texts.length} items.
+3. Return ONLY a valid JSON array of translated strings with exactly ${chunkTexts.length} items.
 
 Input:
-${JSON.stringify(texts)}`;
+${JSON.stringify(chunkTexts)}`;
 
-    const body = {
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: "application/json"
+      const body = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: "application/json"
+        }
+      };
+
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      if (!resp.ok) {
+        throw new Error(`Gemini API error: ${resp.status}`);
       }
-    };
 
-    const resp = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
+      const data = await resp.json();
+      const candidate = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!candidate) throw new Error('No candidate content received from Gemini');
 
-    if (!resp.ok) {
-      throw new Error(`Gemini API error: ${resp.status}`);
-    }
+      let cleanText = (candidate || '').trim();
+      cleanText = cleanText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
 
-    const data = await resp.json();
-    const candidate = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!candidate) throw new Error('No candidate content received from Gemini');
+      let parsed;
+      try {
+        parsed = JSON.parse(cleanText);
+      } catch (parseErr) {
+        const match = cleanText.match(/\[[\s\S]*\]/);
+        if (match) {
+          parsed = JSON.parse(match[0]);
+        } else {
+          parsed = chunkTexts;
+        }
+      }
 
-    let parsed = JSON.parse(candidate);
-    if (!Array.isArray(parsed)) {
-      parsed = Object.values(parsed)[0];
+      if (!Array.isArray(parsed)) {
+        if (typeof parsed === 'object' && parsed !== null) {
+          parsed = Object.values(parsed).find(v => Array.isArray(v)) || Object.values(parsed);
+        }
+      }
+
+      for (let k = 0; k < chunkTexts.length; k++) {
+        allTranslations[c + k] = (Array.isArray(parsed) && parsed[k] !== undefined) ? parsed[k] : chunkTexts[k];
+      }
     }
 
     return {
-      translations: Array.isArray(parsed) ? parsed : texts,
+      translations: allTranslations,
       detectedLang: sourceLang
     };
   }

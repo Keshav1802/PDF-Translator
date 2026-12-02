@@ -133,6 +133,12 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
       </label>
 
+      <!-- Layout Quality & Self-Learning Badge (Phase 2 & 3) -->
+      <button id="btn-layout-quality" class="quality-badge" title="Automated Visual Quality Score & Diagnostics">
+        <span class="quality-dot"></span>
+        <span id="label-layout-quality">100% Quality</span>
+      </button>
+
       <!-- Settings Modal Toggle -->
       <button id="btn-settings" class="icon-btn" title="Settings (API Key & Engine)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -194,6 +200,10 @@
           <button id="btn-browse-pdf" class="btn-primary">Browse PDF File</button>
           <button id="btn-load-demo" class="btn-secondary">Load Sample French PDF</button>
         </div>
+        <div class="dropzone-url-bar">
+          <input type="url" id="input-direct-url" class="dropzone-url-input" placeholder="Or paste PDF link (Google Drive, web link)..." spellcheck="false">
+          <button id="btn-load-url" class="btn-url-load">Translate Link</button>
+        </div>
         <span class="dropzone-hint">Zero file downloads needed &bull; Runs completely in your browser</span>
       </div>
     </div>
@@ -225,10 +235,10 @@
           <small class="form-help">The free engine works instantly out of the box without any setup.</small>
         </div>
 
-        <div id="gemini-config-group" class="form-group hidden">
+        <div id="gemini-config-group" class="form-group">
           <label for="setting-gemini-key">Gemini API Key</label>
           <input type="password" id="setting-gemini-key" class="form-control" placeholder="AIzaSy...">
-          <small class="form-help">Get a free key at <a href="https://aistudio.google.com" target="_blank" rel="noopener">Google AI Studio</a> (Free tier: 15 req/min).</small>
+          <small class="form-help">Get a free key at <a href="https://aistudio.google.com" target="_blank" rel="noopener">Google AI Studio</a>. Providing a key enables high-nuance Gemini AI translation.</small>
         </div>
       </div>
       <div class="modal-footer">
@@ -313,10 +323,93 @@
   </div>
 
 
+  <!-- Layout Quality & Self-Learning Diagnostics Modal (Phase 2 & 3) -->
+  <div id="modal-quality-diagnostics" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card quality-modal-card">
+      <div class="modal-header">
+        <div class="modal-title-row">
+          <span class="modal-header-badge">✨ Quality Judge</span>
+          <h3>Layout Quality &amp; Self-Learning Engine</h3>
+        </div>
+        <button id="btn-close-quality-modal" class="icon-btn">&times;</button>
+      </div>
+      <div class="modal-body quality-modal-body">
+        <div class="quality-score-hero">
+          <div class="score-circle">
+            <span id="diag-score-value">100</span>
+            <span class="score-max">/100</span>
+          </div>
+          <div class="score-details">
+            <h4 id="diag-score-grade">A+ (Excellent)</h4>
+            <p id="diag-score-summary">No text collisions, overlaps, or margin bleeds detected. Layout matches original geometry.</p>
+          </div>
+        </div>
+
+        <div class="diag-stats-grid">
+          <div class="diag-stat-card">
+            <span class="diag-stat-label">Document Genre</span>
+            <span id="diag-stat-genre" class="diag-stat-val">Textbook Exercise</span>
+          </div>
+          <div class="diag-stat-card">
+            <span class="diag-stat-label">Collisions</span>
+            <span id="diag-stat-collisions" class="diag-stat-val">0</span>
+          </div>
+          <div class="diag-stat-card">
+            <span class="diag-stat-label">Margin Bleeds</span>
+            <span id="diag-stat-bleeds" class="diag-stat-val">0</span>
+          </div>
+          <div class="diag-stat-card">
+            <span class="diag-stat-label">Geometry Lake</span>
+            <span id="diag-stat-learning" class="diag-stat-val">Self-Tuned (Optimal)</span>
+          </div>
+        </div>
+
+        <!-- Live Self-Learning Model Status (Phase 3 Learning Lake) -->
+        <div class="learning-model-card">
+          <div class="learning-model-header">
+            <span class="learning-pulse-dot"></span>
+            <h5>Self-Learning Layout Model (Active Training)</h5>
+            <span id="model-training-badge" class="model-badge">Online RL v2.5</span>
+          </div>
+          <div class="learning-stats-row">
+            <div class="learning-metric">
+              <span class="metric-label">Training Iterations:</span>
+              <span id="diag-model-iterations" class="metric-val">12 Page Runs</span>
+            </div>
+            <div class="learning-metric">
+              <span class="metric-label">Semantic Phrasing:</span>
+              <span id="diag-model-semantic" class="metric-val">Optimal (Isolated)</span>
+            </div>
+            <div class="learning-metric">
+              <span class="metric-label">Column Gutters:</span>
+              <span id="diag-model-gutters" class="metric-val">Auto-Separated</span>
+            </div>
+          </div>
+          <div class="learning-action-row">
+            <button id="btn-retrain-layout" class="btn-sm btn-secondary" title="Re-train and auto-tune current page layout">
+              ⚡ Re-Train &amp; Optimize Current Page
+            </button>
+          </div>
+        </div>
+
+        <div id="diag-defects-container" class="diag-defects-list hidden">
+          <h5>Detected Layout Issues</h5>
+          <ul id="diag-defects-ul"></ul>
+        </div>
+      </div>
+      <div class="modal-footer quality-modal-footer">
+        <button id="btn-run-vision-audit" class="btn-secondary">Run AI Vision Deep Audit</button>
+        <button id="btn-dismiss-quality" class="btn-primary">Done</button>
+      </div>
+    </div>
+  </div>
+
   <!-- PDF.js Scripts -->
   <script src="../lib/pdf.min.js"></script>
   <!-- Translation Service -->
   <script src="../services/translator.js"></script>
+  <!-- Visual Quality Evaluator & Adaptive Layout Engine (Phase 2 & 3) -->
+  <script src="../services/layout_evaluator.js"></script>
   <!-- Main Viewer Logic -->
   <script src="viewer.js"></script>
 </body>

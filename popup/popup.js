@@ -30,28 +30,66 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // Helper to detect if a tab contains or represents a PDF document
+  function detectPdfInTab(tab) {
+    if (!tab || !tab.url) return { isPdf: false };
+    const url = tab.url.toLowerCase();
+    const title = (tab.title || '').toLowerCase();
+
+    // 1. Direct PDF URL
+    if (url.includes('.pdf') || (url.startsWith('chrome-extension://') && url.includes('.pdf')) || (url.startsWith('file://') && url.includes('.pdf'))) {
+      let fileName = 'Current Tab PDF';
+      try {
+        const parts = tab.url.split('/');
+        fileName = parts[parts.length - 1].split('?')[0] || fileName;
+      } catch (e) {}
+      return { isPdf: true, url: tab.url, fileName, type: 'direct' };
+    }
+
+    // 2. Gmail Attachment Tab
+    const isGmailHost = url.includes('mail.google.com') || url.includes('googleusercontent.com');
+    const isAttachmentEndpoint = url.includes('view=att') || url.includes('disp=inline') || url.includes('/attachment/');
+    if (isGmailHost && (isAttachmentEndpoint || title.includes('.pdf'))) {
+      let fileName = 'Gmail Attachment.pdf';
+      if (tab.title && tab.title.toLowerCase().includes('.pdf')) {
+        fileName = tab.title;
+      } else {
+        try {
+          const urlObj = new URL(tab.url);
+          fileName = urlObj.searchParams.get('filename') || fileName;
+        } catch (e) {}
+      }
+      return { isPdf: true, url: tab.url, fileName, type: 'gmail' };
+    }
+
+    // 3. Google Drive PDF viewer
+    if (url.includes('drive.google.com/file/d/')) {
+      let fileName = tab.title || 'Google Drive PDF';
+      return { isPdf: true, url: tab.url, fileName, type: 'drive' };
+    }
+
+    // 4. Tab title ends with .pdf
+    if (title.endsWith('.pdf') || title.includes('.pdf')) {
+      return { isPdf: true, url: tab.url, fileName: tab.title, type: 'title' };
+    }
+
+    return { isPdf: false };
+  }
+
   // Query active tab to check if a PDF is open
   try {
     const [activeTab] = await browserApi.tabs.query({ active: true, currentWindow: true });
 
     if (activeTab && activeTab.url) {
-      const url = activeTab.url.toLowerCase();
-      const isPdf = url.includes('.pdf') ||
-                    url.startsWith('chrome-extension://') && url.includes('.pdf') ||
-                    url.startsWith('file://') && url.includes('.pdf');
+      const detection = detectPdfInTab(activeTab);
 
-      if (isPdf) {
-        activePdfUrl = activeTab.url;
+      if (detection.isPdf) {
+        activePdfUrl = detection.url;
         tabStatusCard.classList.add('pdf-found');
-        
-        let fileName = 'Current Tab PDF';
-        try {
-          const parts = activeTab.url.split('/');
-          fileName = parts[parts.length - 1].split('?')[0] || fileName;
-        } catch (e) {}
-
-        statusTitle.textContent = fileName;
-        statusSub.textContent = 'Ready to translate in new tab';
+        statusTitle.textContent = detection.fileName;
+        statusSub.textContent = detection.type === 'gmail'
+          ? 'Gmail attachment ready to translate'
+          : 'Ready to translate in new tab';
         btnTranslateActive.disabled = false;
       } else {
         statusTitle.textContent = 'No PDF in active tab';

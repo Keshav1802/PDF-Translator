@@ -13,6 +13,7 @@ OUTPUT_ZIP = 'pdf-translator-extension.zip'
 INCLUDE_ITEMS = [
     'manifest.json',
     'background',
+    'content',
     'popup',
     'viewer',
     'services',
